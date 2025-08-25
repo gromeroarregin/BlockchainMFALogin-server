@@ -1,0 +1,16 @@
+# Node.js
+node_modules/
+npm-debug.log*
+.env*
+.DS_Store
+build/
+dist/
+coverage/
+.nyc_output/
+logs/
+*.log
+*.pid
+*.seed
+*.pid.lock
+.eslintcache
+.node_repl_history

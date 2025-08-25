@@ -1,0 +1,14 @@
+{
+  "name": "login-server",
+  "version": "1.0.0",
+  "description": "Express Server for BlockchainMFA Project",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "Guillermo Romero",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
