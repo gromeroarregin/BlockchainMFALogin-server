@@ -1,10 +1,80 @@
 const express = require('express');
 const cors = require('cors');
+const mysql = require('mysql2');
 
 const server = express();
 const PORT = 3000;
 
 const allowedOrigins = ["http://localhost:4200", "http://localhost:4201"]
+
+//MySQL Config
+const pool = mysql.createPool({    //User only has read/write perms
+    host: 'localhost',
+    user: 'login-admin',
+    password: 'root',
+    database: 'mfa_login'
+})
+
+
+async function getStatus(alias){
+    let DB;
+    try{
+        DB = await pool.getConnection();
+        const [rows, fields] = await DB.execute(
+            'CALL getStatus(?)',
+            [alias]
+        );
+        return rows[0].Status;
+    } catch (err){
+        console.error("Error on getStatus sproc: ", err);
+        throw err;
+    } finally {
+        if (DB) DB.release();
+    }
+}
+
+async function getMain(alias){
+    let DB;
+    try{
+        DB = await pool.getConnection();
+        const [rows, fields] = await DB.execute(
+            'CALL getMain(?)',
+            [alias]
+        );
+        return rows[0].Mainkey;
+    } catch (err){
+        console.error("Error on getMain sproc: ", err);
+        throw err;
+    } finally {
+        if (DB) DB.release();
+    }
+}
+
+async function createLogin(alias, main) {
+    let DB;
+    try{
+        DB = await pool.getConnection();
+        const [rows, fields] = await DB.execute(
+            'CALL createUser(?, ?)',
+            [alias, main]
+        );
+        return true;
+    } catch (err){
+        console.error("Error on createLogin sproc: ", err);
+        return false;
+    } finally {
+        if (DB) DB.release();
+    }
+}
+
+
+DB.query('SELECT * FROM currentlogin', (err, rows, fields) => {
+    if (err)
+        throw err
+    console.log(rows)
+})
+
+
 
 
 // CORS Config
@@ -41,8 +111,16 @@ server.get('/login/:alias', (req, res)=>{  //App principal y verificadora recibe
     console.log("GET status endpoint for:");
     console.log(receivedParam);
     //Logica SQL
-    res.setHeader("Content-Type", "application/json");
-    res.status(200).json({ login_status: status });
+    getStatus().then(result => {
+        status = result;
+        //Response
+        res.setHeader("Content-Type", "application/json");
+        res.status(200).json({ login_status: status });
+    })
+    .catch(err => {
+        res.status(406).json({ error: err })
+    })
+    
 })
 
 server.get('/key/:alias', (req, res)=>{   //App verificadora recibe clave publica inicial con el alias
@@ -51,8 +129,15 @@ server.get('/key/:alias', (req, res)=>{   //App verificadora recibe clave public
     console.log("GET Public key endpoint for:");
     console.log(receivedParam);
     //Logica SQL
-    res.setHeader("Content-Type", "application/json");
-    res.status(200).json({ message: "Recieved Data: ", data: receivedData });
+    getMain().then(result => {
+        key = result;
+        //Response
+        res.setHeader("Content-Type", "application/json");
+        res.status(200).json({ message: "Recieved Data: ", Mainkey: key });
+    })
+    .catch(err => {
+        res.status(406).json({ error: err })
+    })
 })
 
 //POST: envía datos en el cuerpo del mensaje (más capacidad, sin exponer en la URL), no idempotente
@@ -63,8 +148,14 @@ server.post('/login', (req, res)=>{   //App principal envía los datos para regi
     console.log("POST login endpoint message body:");
     console.log(req.body);
     //Logica SQL
-    res.setHeader("Content-Type", "application/json");
-    res.status(200).json({ message: "Recieved Data: ", data: req.body });
+    createLogin(receivedAlias, recievedMain).then(result => {
+        res.setHeader("Content-Type", "application/json");
+        res.status(200).json({ completed: result });
+    })
+    .catch(err => {
+        res.status(406).json({ error: err })
+    })
+    
 })
 
 //PUT: Altera un recurso existente o lo crea si no existe, envía datos por el cuerpo, idempotente
