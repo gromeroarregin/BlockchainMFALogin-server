@@ -1,25 +1,44 @@
+import * as dotenv from 'dotenv';
+import { Blockchain, MFAStatus } from './blockchain';
+
 const express = require('express');
 const cors = require('cors');
 const mysql = require('mysql2');
 
-const server = express();
-const PORT = 3000;
+enum states{
+    ok = 'OK',
+    wait = 'WAIT',
+    verif = 'VERIFYING',
+    exp = 'EXPIRED'
+}
 
-const allowedOrigins = ["http://localhost:4200", "http://localhost:4201"]
+//Dotenv Config
+dotenv.config();
+
+//Express Config
+const server = express();
+const PORT = process.env.LISTEN_PORT;
+
+const allowedList = process.env.ALLOWED_ORIGINS;
+let allowedOrigins: string[] = [];
+if (allowedList){
+    allowedOrigins = allowedList.split(',');
+}
 
 //MySQL Config
 const pool = mysql.createPool({    //User only has read/write perms
-    host: 'localhost',
-    user: 'login-admin',
-    password: 'root',
-    database: 'mfa_login'
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASS,
+    database: process.env.DB_SCHEMA
 })
 
-var currentAlias;
-var currentMain;
-var currentSec;
+//Blockchain Start
+let eth = new Blockchain(process.env.BLOCKCHAIN_URL);
 
 
+
+//DB Functions
 async function getStatus(alias: any){
     let DB;
     try{
@@ -105,12 +124,25 @@ server.use((req: any, res: any, next: any) => {
     res.status(200).send("<h1>Hello There!</h1>");
 });*/
 
+
+
+//TESTING VARIABLES                              BORRAR EN PROD!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+var currentAlias: any;
+var currentMain: any;
+var currentSec: any;
+var status: any;
+
+
+
+
+//Express Endpoints Functions
+
 server.use(express.json());  //Utiliza next() implicito
 
 //GET: envía parametros por la URL (Nada de información sensible!!!), idempotente
 
 server.get('/login/:alias', (req: any, res: any)=>{  //App principal y verificadora reciben el estado del login
-    let status = '';
+    //let status = '';
     const receivedParam = req.params.alias;     //req.query.x para parametros en URL (localhost:3000/?x=y)
     console.log("GET status endpoint for:");
     console.log(receivedParam);
@@ -124,12 +156,14 @@ server.get('/login/:alias', (req: any, res: any)=>{  //App principal y verificad
     .catch(err => {
         res.status(406).json({ error: err })
     })*/
+
+    //Response    
     res.setHeader("Content-Type", "application/json");
     res.status(200).json({ login_status: status });
 })
 
 server.get('/key/:alias', (req: any, res: any)=>{   //App verificadora recibe clave publica inicial con el alias
-    let key = '';
+    let main = '';
     const receivedParam = req.params.alias;
     console.log("GET Public key endpoint for:");
     console.log(receivedParam);
@@ -143,8 +177,16 @@ server.get('/key/:alias', (req: any, res: any)=>{   //App verificadora recibe cl
     .catch(err => {
         res.status(406).json({ error: err })
     })*/
+    if (receivedParam == currentAlias){
+        main = currentMain;
+    }
+
+    //Response
     res.setHeader("Content-Type", "application/json");
-    res.status(200).json({ message: "Recieved Data: ", Mainkey: key });
+    if (main != '')
+        res.status(200).json({ message: "Recieved Data: ", Mainkey: main });
+    else
+        res.status(400).json({ message: "Alias does not exist" });
 })
 
 //POST: envía datos en el cuerpo del mensaje (más capacidad, sin exponer en la URL), no idempotente
@@ -155,6 +197,7 @@ server.post('/login', (req: any, res: any)=>{   //App principal envía los datos
     const recievedMain = req.body.main;
     currentAlias = receivedAlias;
     currentMain = recievedMain;
+    status = states.wait
     console.log("POST login endpoint message body:");
     console.log(req.body);
     //Logica SQL
@@ -165,20 +208,71 @@ server.post('/login', (req: any, res: any)=>{   //App principal envía los datos
     .catch(err => {
         res.status(406).json({ error: err })
     })*/
+    result = 'Login Created';
+
+    //Response
     res.setHeader("Content-Type", "application/json");
     res.status(200).json({ completed: result });
     
 })
 
+async function evalStatus(main: string, sec: string, address?: string): Promise<string>{
+    if (address){
+        console.log("Getting contract Directly");
+        return eth.getContract(main, sec, address);
+    }
+    else{
+        console.log("Browsing for contract");
+        return eth.findContract(main, sec);
+    }
+}
+
+
 //PUT: Altera un recurso existente o lo crea si no existe, envía datos por el cuerpo, idempotente
 
 server.put('/login/:alias', (req: any, res: any)=>{    //App envía la direccion de doble factor
-    const receivedParam = req.params.alias;
-    currentSec = receivedParam;
+    let code = 418;
+    let response = '';
+    const receivedAlias = req.params.alias;
+    const receivedSec = req.body.sec;
+    const address = req.body.address;
+    currentSec = receivedSec;
     console.log("PUT login endpoint for:");
-    console.log(receivedParam);
+    console.log(receivedAlias);
+
+    //Response
     res.setHeader("Content-Type", "application/json");
-    res.status(200).json({ message: "Recieved Data: ", data: receivedParam });
+    if (receivedAlias == currentAlias){
+        evalStatus(currentMain, currentSec, address).then((res: any) => {
+            switch (res){
+                case MFAStatus.match:{
+                    status = states.ok
+                    res.status(200).json({ message: "Access Granted", account: currentMain });
+                }
+                break;
+                case MFAStatus.mismatch:{
+                    res.status(403).json({ message: "Additional account mismatch", mainAccount: currentMain, secAccount: currentSec });
+                }
+                break;
+                case MFAStatus.notFound:{
+                    res.status(404).json({ message: "Contract not Found", mainAccount: currentMain, lookAddress: address });
+                }
+                break;
+                default:{
+                    res.status(500).json({ message: "Server Error, Alias match", mainAccount: currentMain, secAccount: currentSec, lookaddress: address})
+                }
+            }
+        })
+    }
+    else{
+        if (receivedAlias == 'expire')
+            status = states.exp;
+        if (receivedAlias == 'ok')
+            status = states.ok;
+        if (receivedAlias == 'verif')
+            status = states.verif;
+        res.status(401).json({ message: "Alias mismatch", lookAlias: receivedAlias, expected: currentAlias });
+    }
 })
 
 
@@ -191,6 +285,9 @@ server.delete('/login/:alias', (req: any, res: any)=>{  //App principal elimina 
     res.setHeader("Content-Type", "application/json");
     res.status(200).json({ message: "Recieved Data: ", data: receivedParam });
 })
+
+
+//Express Init
 
 server.listen(PORT, (error: any) =>{
     if (!error)
