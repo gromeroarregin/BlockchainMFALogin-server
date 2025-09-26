@@ -32,14 +32,14 @@ BLOCKCHAIN_URL=''
 
 Conectar con este backend a través de los siguientes endpoints:
 
-/login
-GET (Obtener estado del intento de login)
-POST (Crear un intento de login)
-DELETE (Eliminar un intento de login)
-PUT (Enviar información para verificar doble factor)
+1. /login
+    * GET (Obtener estado del intento de login)
+    * POST (Crear un intento de login)
+    * DELETE (Eliminar un intento de login)
+    * PUT (Enviar información para verificar doble factor)
 
-/key
-GET (Obtener direccion principal a través de un alias)
+2. /key
+    * GET (Obtener direccion principal a través de un alias)
 
 ## Contributing
 
