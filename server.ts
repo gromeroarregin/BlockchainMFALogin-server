@@ -1,9 +1,12 @@
 import * as dotenv from 'dotenv';
-import { Blockchain } from './blockchain';
+import { Blockchain } from './blockchain.ts';
 
-const express = require('express');
-const cors = require('cors');
-const mysql = require('mysql2');
+import express from 'express';
+import cors from 'cors';
+
+//const express = require('express');
+//const cors = require('cors');
+//const mysql = require('mysql2');
 
 
 //Dotenv Config
@@ -20,12 +23,12 @@ if (allowedList){
 }
 
 //MySQL Config
-const pool = mysql.createPool({    //User only has read/write perms
+/*const pool = mysql.createPool({    //User only has read/write perms
     host: process.env.DB_HOST,
     user: process.env.DB_USER,
     password: process.env.DB_PASS,
     database: process.env.DB_SCHEMA
-})
+})*/
 
 //Blockchain Start
 let eth = new Blockchain(process.env.BLOCKCHAIN_URL);
@@ -33,7 +36,7 @@ let eth = new Blockchain(process.env.BLOCKCHAIN_URL);
 
 
 //DB Functions
-async function getStatus(alias: any){
+/*async function getStatus(alias: any){
     let DB;
     try{
         DB = await pool.getConnection();
@@ -82,7 +85,7 @@ async function createLogin(alias: any, main: any) {
     } finally {
         if (DB) DB.release();
     }
-}
+}*/
 
 
 /*DB.query('SELECT * FROM currentlogin', (err, rows, fields) => {
