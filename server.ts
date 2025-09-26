@@ -31,7 +31,7 @@ if (allowedList){
 })*/
 
 //Blockchain Start
-let eth = new Blockchain(process.env.BLOCKCHAIN_URL);
+let eth: any// = new Blockchain(process.env.BLOCKCHAIN_URL);
 
 
 
@@ -140,9 +140,8 @@ server.use(express.json());  //Utiliza next() implicito
 
 server.get('/login/:alias', (req: any, res: any)=>{  //App principal y verificadora reciben el estado del login
     //let status = '';
-    const receivedParam = req.params.alias;     //req.query.x para parametros en URL (localhost:3000/?x=y)
-    console.log("GET status endpoint for:");
-    console.log(receivedParam);
+    const receivedAlias = req.params.alias;     //req.query.x para parametros en URL (localhost:3000/?x=y)
+    console.log("GET status endpoint for: ", receivedAlias);
     //Logica SQL
     /*getStatus().then(result => {
         status = result;
@@ -156,7 +155,10 @@ server.get('/login/:alias', (req: any, res: any)=>{  //App principal y verificad
 
     //Response    
     res.setHeader("Content-Type", "application/json");
-    res.status(200).json({ login_status: status });
+    if (receivedAlias == currentAlias)
+        res.status(200).json({ login_status: status });
+    else
+        res.status(404).json({ message: "Alias no coincide" })
 })
 
 server.get('/key/:alias', (req: any, res: any)=>{   //App verificadora recibe clave publica inicial con el alias
@@ -176,12 +178,13 @@ server.get('/key/:alias', (req: any, res: any)=>{   //App verificadora recibe cl
     })*/
     if (receivedParam == currentAlias){
         main = currentMain;
+        status = 'VERIFYING';
     }
 
     //Response
     res.setHeader("Content-Type", "application/json");
     if (main != '')
-        res.status(200).json({ message: "Recieved Data: ", Mainkey: main });
+        res.status(200).json({ message: "Recieved Data: ", mainKey: main });
     else
         res.status(400).json({ message: "Alias does not exist" });
 })
@@ -205,12 +208,12 @@ server.post('/login', (req: any, res: any)=>{   //App principal envía los datos
     .catch(err => {
         res.status(406).json({ error: err })
     })*/
-    result = 'Login Created';
+    result = 'Login Attempt Created';
 
+    //Evaluate Collisions TODO
     //Response
     res.setHeader("Content-Type", "application/json");
     res.status(200).json({ completed: result });
-    
 })
 
 async function evalStatus(main: string, sec: string, address?: string): Promise<string>{
@@ -272,15 +275,33 @@ server.put('/login/:alias', (req: any, res: any)=>{    //App envía la direccion
     }
 })
 
+server.put('/key/:state', (req: any, res: any) =>{           //TESTING!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    const receivedStatus = req.params.state;
+    console.log("Actualizando estado a: ", receivedStatus);
+    status = receivedStatus;
+    res.setHeader("Content-Type", "application/json");
+    res.status(200).json({ message: "Realizado" });
+})
+
 
 //DELETE: Elimina un recurso, no hace cambios si no existe, idempotente
 
 server.delete('/login/:alias', (req: any, res: any)=>{  //App principal elimina el recurso luego de leerlo
-    const receivedParam = req.params.alias;
+    const receivedAlias = req.params.alias;
     console.log("DELETE login endpoint for:");
-    console.log(receivedParam);
+    console.log(receivedAlias);
+
+    //Response
     res.setHeader("Content-Type", "application/json");
-    res.status(200).json({ message: "Recieved Data: ", data: receivedParam });
+    if (receivedAlias == currentAlias){
+        currentAlias = '';
+        currentMain = '';
+        currentSec = '';
+        status = '';
+        res.status(200).json({ message: "Recieved Data: ", data: receivedAlias });
+    }
+    else
+        res.status(404).json({ message: "Alias Not Found: ", data: receivedAlias });
 })
 
 

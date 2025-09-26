@@ -13,9 +13,13 @@ export class Blockchain {
   ]
 
   constructor(URL: any){
+    try{
       this.url = URL;
       this.provider = new ethers.JsonRpcProvider(this.url);
       this.initSigner();
+    } catch (error){
+      console.warn('Testing mode, No Blockchain');
+    }
   }
 
   private async initSigner(){
