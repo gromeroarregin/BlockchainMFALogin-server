@@ -1,12 +1,6 @@
 import { ethers } from "ethers";
 import { Contract } from "ethers";
 
-export enum MFAStatus{
-  match = 'MATCH',
-  mismatch = 'MISMATCH',
-  notFound = 'NOT_FOUND',
-}
-
 export class Blockchain {
 
   private url: any;
@@ -66,7 +60,7 @@ export class Blockchain {
       })
     }
     if (!found){
-      result = MFAStatus.notFound;
+      result = 'NOT_FOUND';
     }
     return result;
   }
@@ -94,17 +88,17 @@ export class Blockchain {
       console.log("No es un MFA contract o la direccion no es valida");
     }
     if (!found){
-      result = MFAStatus.notFound;
+      result = 'NOT_FOUND';
     }
     return result;
   }
 
   private evalContract(sec: string, contract_sec: string): string{
     if (sec == contract_sec ){
-      return MFAStatus.match;
+      return 'MATCH';
     }
     else{
-      return MFAStatus.mismatch;
+      return 'MISMATCH';
     }
   }
 }

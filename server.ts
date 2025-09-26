@@ -1,16 +1,10 @@
 import * as dotenv from 'dotenv';
-import { Blockchain, MFAStatus } from './blockchain';
+import { Blockchain } from './blockchain';
 
 const express = require('express');
 const cors = require('cors');
 const mysql = require('mysql2');
 
-enum states{
-    ok = 'OK',
-    wait = 'WAIT',
-    verif = 'VERIFYING',
-    exp = 'EXPIRED'
-}
 
 //Dotenv Config
 dotenv.config();
@@ -197,7 +191,7 @@ server.post('/login', (req: any, res: any)=>{   //App principal envía los datos
     const recievedMain = req.body.main;
     currentAlias = receivedAlias;
     currentMain = recievedMain;
-    status = states.wait
+    status = 'WAIT';
     console.log("POST login endpoint message body:");
     console.log(req.body);
     //Logica SQL
@@ -245,16 +239,16 @@ server.put('/login/:alias', (req: any, res: any)=>{    //App envía la direccion
     if (receivedAlias == currentAlias){
         evalStatus(currentMain, currentSec, address).then((res: any) => {
             switch (res){
-                case MFAStatus.match:{
-                    status = states.ok
+                case 'MATCH':{
+                    status = 'OK'
                     res.status(200).json({ message: "Access Granted", account: currentMain });
                 }
                 break;
-                case MFAStatus.mismatch:{
+                case 'MISMATCH':{
                     res.status(403).json({ message: "Additional account mismatch", mainAccount: currentMain, secAccount: currentSec });
                 }
                 break;
-                case MFAStatus.notFound:{
+                case 'NOT_FOUND':{
                     res.status(404).json({ message: "Contract not Found", mainAccount: currentMain, lookAddress: address });
                 }
                 break;
@@ -266,11 +260,11 @@ server.put('/login/:alias', (req: any, res: any)=>{    //App envía la direccion
     }
     else{
         if (receivedAlias == 'expire')
-            status = states.exp;
+            status = 'EXPIRED';
         if (receivedAlias == 'ok')
-            status = states.ok;
+            status = 'OK';
         if (receivedAlias == 'verif')
-            status = states.verif;
+            status = 'VERIFYING';
         res.status(401).json({ message: "Alias mismatch", lookAlias: receivedAlias, expected: currentAlias });
     }
 })
