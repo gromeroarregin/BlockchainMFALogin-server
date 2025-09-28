@@ -31,7 +31,7 @@ if (allowedList){
 })*/
 
 //Blockchain Start
-let eth: any// = new Blockchain(process.env.BLOCKCHAIN_URL);
+let eth = new Blockchain(process.env.BLOCKCHAIN_URL);
 
 
 
@@ -216,9 +216,9 @@ server.post('/login', (req: any, res: any)=>{   //App principal envía los datos
     res.status(200).json({ completed: result });
 })
 
-async function evalStatus(main: string, sec: string, address?: string): Promise<string>{
-    if (address){
-        console.log("Getting contract Directly");
+async function evalStatus(main: string, sec: string, address: string): Promise<string>{
+    if (address != ''){
+        console.log("Getting contract Directly", address);
         return eth.getContract(main, sec, address);
     }
     else{
@@ -243,8 +243,9 @@ server.put('/login/:alias', (req: any, res: any)=>{    //App envía la direccion
     //Response
     res.setHeader("Content-Type", "application/json");
     if (receivedAlias == currentAlias){
-        evalStatus(currentMain, currentSec, address).then((res: any) => {
-            switch (res){
+        evalStatus(currentMain, currentSec, address).then((response: any) => {
+            console.log("Eval response: ", response);
+            switch (response){
                 case 'MATCH':{
                     status = 'OK'
                     res.status(200).json({ message: "Access Granted", account: currentMain });
@@ -264,18 +265,11 @@ server.put('/login/:alias', (req: any, res: any)=>{    //App envía la direccion
             }
         })
     }
-    else{
-        if (receivedAlias == 'expire')
-            status = 'EXPIRED';
-        if (receivedAlias == 'ok')
-            status = 'OK';
-        if (receivedAlias == 'verif')
-            status = 'VERIFYING';
-        res.status(401).json({ message: "Alias mismatch", lookAlias: receivedAlias, expected: currentAlias });
-    }
+    else
+        res.status(401).json({ message: "Alias mismatch", lookAlias: receivedAlias, expected: currentAlias }); //TESTING
 })
 
-server.put('/key/:state', (req: any, res: any) =>{           //TESTING!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+server.put('/key/:state', (req: any, res: any) =>{           //SOLO TESTING!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     const receivedStatus = req.params.state;
     console.log("Actualizando estado a: ", receivedStatus);
     status = receivedStatus;

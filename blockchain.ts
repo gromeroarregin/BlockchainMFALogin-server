@@ -13,13 +13,9 @@ export class Blockchain {
   ]
 
   constructor(URL: any){
-    try{
       this.url = URL;
       this.provider = new ethers.JsonRpcProvider(this.url);
       this.initSigner();
-    } catch (error){
-      console.warn('Testing mode, No Blockchain');
-    }
   }
 
   private async initSigner(){
@@ -30,71 +26,82 @@ export class Blockchain {
     let result = '';
     let blocknum = await this.provider.getBlockNumber();
     console.log("bloques actuales en blockchain: " + blocknum);
-    //Block 0 es el inicial y no contiene transacciones
-    let found = false;
-    for (let i=1; (i <= blocknum) && (!found); i++){                    //Revisar Toda la blockchain de principio hasta encontrar (o fin)
-      this.provider.getBlock(i).then((block: any) => {                  //Obtener Bloque
-        if (block != undefined){
-          for (const tx of block.transactions){                         //Obtener lista de transacciones del bloque (solo IDs)
-            block.getTransaction(tx).then(async (trans: any) => {       //Obtener detalles de la transacción
-              if (trans.to != null){                                    //Transacciones intermedias no tienen hash de destino asignado 
-                let contract = new Contract(trans.to, this.abi, this.provider);         // Obtener contrato
-                try{
-                  await contract["contractType"]().then(async (conType: any) => {       //Si no es MFAcontract, la operación falla
-                    if (conType == "MFA contract"){
-                      const results = await Promise.all([contract["getDeployer"](), contract["getAditional"]()])
-                        .then(([dep, adi]) => {
-                          if (main == dep){
-                            result = this.evalContract(sec, adi);
-                            found = true;
-                          }
-                        })
-                    }
-                    else{
-                      console.log("El contrato no es de tipo MFA Contract");
-                    }
-                  })       
-                } catch (err){
-                  console.log("No es un MFA contract");
+    return new Promise(async (resolve, reject) => {
+      //Block 0 es el inicial y no contiene transacciones
+      let found = false;
+      for (let i=1; (i <= blocknum) && (!found); i++){                          //Revisar Toda la blockchain de principio hasta encontrar (o fin)
+        await this.provider.getBlock(i).then(async (block: any) => {            //Obtener Bloque
+          if (block != undefined){
+            for (const tx of block.transactions){                               //Obtener lista de transacciones del bloque (solo IDs)
+              await block.getTransaction(tx).then(async (trans: any) => {       //Obtener detalles de la transacción
+                if (trans.to != null){                                          //Transacciones intermedias no tienen hash de destino asignado 
+                  let contract = new Contract(trans.to, this.abi, this.provider);         // Obtener contrato
+                  try{
+                    await contract["contractType"]().then(async (conType: any) => {       //Si no es MFAcontract, la operación falla
+                      if (conType == "MFA contract"){
+                        await Promise.all([contract["getDeployer"](), contract["getAditional"]()])
+                          .then(([dep, adi]) => {
+                            let lowerDep = dep.toLowerCase();                   //Keycloak utiliza solo minusculas
+                            let lowerAdi = adi.toLowerCase();
+                            if (main == lowerDep){
+                              result = this.evalContract(sec, lowerAdi);
+                              found = true;
+                              resolve(result);
+                            }
+                          })
+                      }
+                      else{
+                        console.log("El contrato no es de tipo MFA Contract");
+                      }
+                    })       
+                  } catch (err){
+                    console.log("No es un MFA contract");
+                  }
                 }
-              }
-            })
+              })
+            }
           }
+        })
+        if (i == blocknum){
+          if (!found){
+            result = 'NOT_FOUND';
+          }
+          resolve(result);
         }
-      })
-    }
-    if (!found){
-      result = 'NOT_FOUND';
-    }
-    return result;
+      }
+    });
   }
 
   async getContract(main: string, sec: string, address:string): Promise<string>{
     let result = '';
-    let found = false;
     let contract = new Contract(address, this.abi, this.provider);
-    try{
-      await contract["contractType"]().then(async (conType: any) => {       //Si no es MFAcontract, la operación falla
-        if (conType == "MFA contract"){
-          const results = await Promise.all([contract["getDeployer"](), contract["getAditional"]()])
-            .then(([dep, adi]) => {
-              if (main == dep){
-                result = this.evalContract(sec, adi);
-                found = true;
-              }
-            })
-        }
-        else{
-          console.log("El contrato no es de tipo MFA Contract");
-        }
-      })       
-    } catch (err){
-      console.log("No es un MFA contract o la direccion no es valida");
-    }
-    if (!found){
-      result = 'NOT_FOUND';
-    }
-    return result;
+    return new Promise(async (resolve, reject) => {
+      try{
+        await contract["contractType"]().then(async (conType: any) => {       //Si no es MFAcontract, la operación falla
+          if (conType == "MFA contract"){
+            const results = await Promise.all([contract["getDeployer"](), contract["getAditional"]()])
+              .then(([dep, adi]) => {
+                let lowerDep = dep.toLowerCase();           //Keycloak utiliza solo minusculas
+                let lowerAdi = adi.toLowerCase();
+                if (main == lowerDep){
+                  result = this.evalContract(sec, lowerAdi);
+                  resolve(result);
+                }
+                else{
+                  result = 'NOT_FOUND';
+                  resolve(result);
+                }
+              })
+          }
+          else{
+            console.log("El contrato no es de tipo MFA Contract");
+            resolve('NOT_FOUND');
+          }
+        })       
+      } catch (err){
+        console.log("No es un MFA contract o la direccion no es valida");
+      }
+    });
   }
 
   private evalContract(sec: string, contract_sec: string): string{
@@ -102,6 +109,7 @@ export class Blockchain {
       return 'MATCH';
     }
     else{
+      console.log("found: ", contract_sec, "  expected: ", sec);
       return 'MISMATCH';
     }
   }
