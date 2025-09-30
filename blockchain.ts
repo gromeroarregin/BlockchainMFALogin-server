@@ -41,10 +41,12 @@ export class Blockchain {
                       if (conType == "MFA contract"){
                         await Promise.all([contract["getDeployer"](), contract["getAditional"]()])
                           .then(([dep, adi]) => {
-                            let lowerDep = dep.toLowerCase();                   //Keycloak utiliza solo minusculas
-                            let lowerAdi = adi.toLowerCase();
-                            if (main == lowerDep){
-                              result = this.evalContract(sec, lowerAdi);
+                            //let lowerDep = dep.toLowerCase();                   //Utilizando username solo minusculas
+                            //let lowerAdi = adi.toLowerCase();
+                            //if (main == lowerDep){
+                            if (main == dep){
+                              //result = this.evalContract(sec, lowerAdi);
+                              result = this.evalContract(sec, adi);
                               found = true;
                               resolve(result);
                             }
@@ -81,10 +83,12 @@ export class Blockchain {
           if (conType == "MFA contract"){
             const results = await Promise.all([contract["getDeployer"](), contract["getAditional"]()])
               .then(([dep, adi]) => {
-                let lowerDep = dep.toLowerCase();           //Keycloak utiliza solo minusculas
-                let lowerAdi = adi.toLowerCase();
-                if (main == lowerDep){
-                  result = this.evalContract(sec, lowerAdi);
+                //let lowerDep = dep.toLowerCase();           Utilizando username solo minusculas
+                //let lowerAdi = adi.toLowerCase();
+                //if (main == lowerDep){
+                if (main == dep){
+                  //result = this.evalContract(sec, lowerAdi);
+                  result = this.evalContract(sec, adi);
                   resolve(result);
                 }
                 else{
@@ -100,6 +104,7 @@ export class Blockchain {
         })       
       } catch (err){
         console.log("No es un MFA contract o la direccion no es valida");
+        resolve('NOT_FOUND');
       }
     });
   }
