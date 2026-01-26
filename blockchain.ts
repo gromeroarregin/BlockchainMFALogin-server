@@ -7,9 +7,9 @@ export class Blockchain {
   private provider: any;
   private signer: any
   private abi = [
-    "function contractType () external view returns (bytes32)",
-    "function getDeployer () external view returns (address)",
-    "function getAditional () external view returns (address)"
+    "function contract_type () external view returns (bytes32)",
+    "function owner () external view returns (address)",
+    "function aditional () external view returns (address)"
   ]
 
   constructor(URL: any){
@@ -37,10 +37,10 @@ export class Blockchain {
                 if (trans.to != null){                                          //Transacciones intermedias no tienen hash de destino asignado 
                   let contract = new Contract(trans.to, this.abi, this.provider);         // Obtener contrato
                   try{
-                    await contract["contractType"]().then(async (conType: any) => {       //Si no es MFAcontract, la operación falla
+                    await contract["contract_type"]().then(async (conType: any) => {       //Si no es MFAcontract, la operación falla
                       let ctype = ethers.decodeBytes32String(conType);                    //Obtener valor desde bytes32
                       if (ctype == "MFA contract"){
-                        await Promise.all([contract["getDeployer"](), contract["getAditional"]()])
+                        await Promise.all([contract["owner"](), contract["aditional"]()])
                           .then(([dep, adi]) => {
                             //let lowerDep = dep.toLowerCase();                   //Utilizando username solo minusculas
                             //let lowerAdi = adi.toLowerCase();
@@ -80,10 +80,10 @@ export class Blockchain {
     let contract = new Contract(address, this.abi, this.provider);
     return new Promise(async (resolve, reject) => {
       try{
-        await contract["contractType"]().then(async (conType: any) => {       //Si no es MFAcontract, la operación falla
+        await contract["contract_type"]().then(async (conType: any) => {       //Si no es MFAcontract, la operación falla
           let ctype = ethers.decodeBytes32String(conType);
           if (ctype == "MFA contract"){
-            const results = await Promise.all([contract["getDeployer"](), contract["getAditional"]()])
+            const results = await Promise.all([contract["owner"](), contract["aditional"]()])
               .then(([dep, adi]) => {
                 //let lowerDep = dep.toLowerCase();           Utilizando username solo minusculas
                 //let lowerAdi = adi.toLowerCase();
