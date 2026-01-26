@@ -7,9 +7,9 @@ export class Blockchain {
   private provider: any;
   private signer: any
   private abi = [
-    "function contractType () external view returns (string memory)",
-    "function getDeployer () external view returns (string memory)",
-    "function getAditional () external view returns (string memory)"
+    "function contractType () external view returns (bytes32)",
+    "function getDeployer () external view returns (address)",
+    "function getAditional () external view returns (address)"
   ]
 
   constructor(URL: any){
@@ -38,7 +38,8 @@ export class Blockchain {
                   let contract = new Contract(trans.to, this.abi, this.provider);         // Obtener contrato
                   try{
                     await contract["contractType"]().then(async (conType: any) => {       //Si no es MFAcontract, la operación falla
-                      if (conType == "MFA contract"){
+                      let ctype = ethers.decodeBytes32String(conType);                    //Obtener valor desde bytes32
+                      if (ctype == "MFA contract"){
                         await Promise.all([contract["getDeployer"](), contract["getAditional"]()])
                           .then(([dep, adi]) => {
                             //let lowerDep = dep.toLowerCase();                   //Utilizando username solo minusculas
@@ -80,7 +81,8 @@ export class Blockchain {
     return new Promise(async (resolve, reject) => {
       try{
         await contract["contractType"]().then(async (conType: any) => {       //Si no es MFAcontract, la operación falla
-          if (conType == "MFA contract"){
+          let ctype = ethers.decodeBytes32String(conType);
+          if (ctype == "MFA contract"){
             const results = await Promise.all([contract["getDeployer"](), contract["getAditional"]()])
               .then(([dep, adi]) => {
                 //let lowerDep = dep.toLowerCase();           Utilizando username solo minusculas
