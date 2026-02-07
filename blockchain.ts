@@ -34,8 +34,13 @@ export class Blockchain {
           if (block != undefined){
             for (const tx of block.transactions){                               //Obtener lista de transacciones del bloque (solo IDs)
               await block.getTransaction(tx).then(async (trans: any) => {       //Obtener detalles de la transacción
-                if (trans.to != null){                                          //Transacciones intermedias no tienen hash de destino asignado 
-                  let contract = new Contract(trans.to, this.abi, this.provider);         // Obtener contrato
+                if (trans.to === null){                                          //Contratos desplegados no tienen hash de destino asignado (contrario con Hardhat)
+                  const receipt = await this.provider.getTransactionReceipt(trans.hash)  //Confirma que la tx es real (correctamente integrada a la red)
+                  if (!receipt || !receipt.contractAddress) return;
+                  const addr = receipt.contractAddress;                          //obtener la direccion del smart contract
+                  const code = await this.provider.getCode(addr);                //Revisar que la direccion sea valida (puede estar revertida)
+                  if (code === '0x') return;
+                  let contract = new Contract(addr, this.abi, this.provider);         // Obtener contrato
                   try{
                     await contract["contract_type"]().then(async (conType: any) => {       //Si no es MFAcontract, la operación falla
                       let ctype = ethers.decodeBytes32String(conType);                    //Obtener valor desde bytes32
